@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BeardVis.Iconify.Avalonia/BeardVis.Iconify.Avalonia.csproj" />
+    <Project Path="src/BeardVis.Iconify.Core/BeardVis.Iconify.Core.csproj" />
+    <Project Path="src/BeardVis.Iconify.Generator/BeardVis.Iconify.Generator.csproj" />
+  </Folder>
+  <Folder Name="/sets/">
+    <Project Path="sets/BeardVis.Iconify.Sets.Fluent/BeardVis.Iconify.Sets.Fluent.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BeardVis.Iconify.Avalonia.Tests/BeardVis.Iconify.Avalonia.Tests.csproj" />
+    <Project Path="tests/BeardVis.Iconify.Generator.Tests/BeardVis.Iconify.Generator.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/BeardVis.Iconify.Sample/BeardVis.Iconify.Sample.csproj" />
+  </Folder>
+</Solution>

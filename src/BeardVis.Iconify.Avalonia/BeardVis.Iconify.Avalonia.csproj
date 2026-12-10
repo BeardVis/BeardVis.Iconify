@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Latest .NET plus the current LTS. TargetFramework from Directory.Build.props is cleared, or the SDK would build it alone. -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <RootNamespace>BeardVis.Iconify.Avalonia</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>Draws Iconify icons in Avalonia: an IconifyIcon control and an IconifyGeometry markup extension. Add a BeardVis.Iconify.Sets.* package and choose icons with the IconifyIcons property.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BeardVis.Iconify.Core\BeardVis.Iconify.Core.csproj" />
+  </ItemGroup>
+</Project>

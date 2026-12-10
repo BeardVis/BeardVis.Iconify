@@ -1,0 +1,8 @@
+{
+  "name": "beardvis-iconify-sets",
+  "private": true,
+  "description": "Iconify icon sets repackaged as BeardVis.Iconify.Sets.* NuGet packages. Versions are exact so a package always holds the data it names.",
+  "dependencies": {
+    "@iconify-json/fluent": "1.2.63"
+  }
+}

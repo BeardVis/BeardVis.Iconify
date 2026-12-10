@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>true</IsPackable>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <!-- The data is read at build time only, so referencing projects do not pass it on. -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+
+    <IconifyNpmPackage>@iconify-json/fluent</IconifyNpmPackage>
+    <IconifySetPrefix>fluent</IconifySetPrefix>
+    <IconifySetRevision>0</IconifySetRevision>
+
+    <Description>Fluent UI System Icons by Microsoft (MIT) as an Iconify set for BeardVis.Iconify. Choose icons with the IconifyIcons property, such as fluent:*-20-regular.</Description>
+    <PackageTags>$(PackageTags);fluent;fluentui</PackageTags>
+  </PropertyGroup>
+</Project>

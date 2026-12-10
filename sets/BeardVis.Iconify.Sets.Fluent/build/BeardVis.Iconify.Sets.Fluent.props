@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)..\iconify\fluent.json" IconifySet="true" IconifyLicense="MIT" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)..\iconify\fluent.LICENSE.txt" Link="ThirdPartyNotices\Iconify\fluent.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

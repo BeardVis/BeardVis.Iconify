@@ -1,0 +1,11 @@
+﻿<UserControl
+    x:Class="BeardVis.Iconify.Avalonia.Tests.XamlSample"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:iconify="https://github.com/BeardVis/BeardVis.Iconify"
+    xmlns:icons="using:BeardVis.Iconify.Avalonia.Tests.Icons">
+    <StackPanel>
+        <PathIcon x:Name="ByKey" Data="{iconify:IconifyGeometry fluent:add-20-regular}" />
+        <iconify:IconifyIcon x:Name="ByConstant" Icon="{x:Static icons:Fluent.Delete20Regular}" />
+    </StackPanel>
+</UserControl>
