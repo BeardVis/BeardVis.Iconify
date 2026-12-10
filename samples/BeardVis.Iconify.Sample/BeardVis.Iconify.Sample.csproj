@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <IconifyIcons>fluent:*-20-regular;fluent:*-20-filled</IconifyIcons>
+  </PropertyGroup>
+  <Import Project="..\..\eng\InRepoIconify.props" />
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BeardVis.Iconify.Avalonia\BeardVis.Iconify.Avalonia.csproj" />
+  </ItemGroup>
+</Project>

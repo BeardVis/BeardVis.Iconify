@@ -1,0 +1,29 @@
+<Project>
+  <!--
+    Shared by every BeardVis.Iconify.Sets.* project. A set project names its npm package and prefix:
+      IconifyNpmPackage   the @iconify-json package, pinned in sets/package.json (run `npm ci` in sets/ first)
+      IconifySetPrefix    the set's prefix, such as fluent
+      IconifySetRevision  our packaging revision, the fourth version part; reset to 0 when the npm version changes
+    and keeps its licence text in LICENSE.txt and its MSBuild props in build/<PackageId>.props.
+  -->
+  <PropertyGroup>
+    <IconifyNpmDirectory>$(MSBuildThisFileDirectory)node_modules\$(IconifyNpmPackage)\</IconifyNpmDirectory>
+    <IconifyNpmVersion Condition="Exists('$(IconifyNpmDirectory)package.json')">$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(IconifyNpmDirectory)package.json')), '(?s)^.*?"version"\s*:\s*"([^"]+)".*$', '$1'))</IconifyNpmVersion>
+    <VersionPrefix Condition="'$(IconifyNpmVersion)' != ''">$(IconifyNpmVersion).$(IconifySetRevision)</VersionPrefix>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- A project that references a set gets the generator with it. PrivateAssets="none" keeps its build files and analyzer flowing. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\BeardVis.Iconify.Generator\BeardVis.Iconify.Generator.csproj" PrivateAssets="none" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(IconifyNpmDirectory)icons.json" Pack="true" PackagePath="iconify\$(IconifySetPrefix).json" Visible="false" />
+    <None Include="LICENSE.txt" Pack="true" PackagePath="iconify\$(IconifySetPrefix).LICENSE.txt" />
+    <None Include="build\$(PackageId).props" Pack="true" PackagePath="build\$(PackageId).props" />
+  </ItemGroup>
+
+  <Target Name="IconifyCheckSetInstalled" BeforeTargets="Build;GenerateNuspec">
+    <Error Condition="!Exists('$(IconifyNpmDirectory)icons.json')" Text="The icon set $(IconifyNpmPackage) is not installed. Run `npm ci` in $(MSBuildThisFileDirectory)." />
+  </Target>
+</Project>

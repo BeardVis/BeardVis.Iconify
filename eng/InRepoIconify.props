@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    Projects in this repository cannot reference the packages it builds, so this does for them what the generator
+    and set packages do for a consumer. The tests and the sample need some real set; they use one from
+    sets/node_modules (run `npm ci` in sets/ first). Import it after setting IconifyIcons, which it reads.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)..\src\BeardVis.Iconify.Generator\build\BeardVis.Iconify.Generator.props" />
+  <Import Project="$(MSBuildThisFileDirectory)..\src\BeardVis.Iconify.Generator\build\BeardVis.Iconify.Generator.targets" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\BeardVis.Iconify.Generator\BeardVis.Iconify.Generator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)..\sets\node_modules\@iconify-json\fluent\icons.json"
+                     IconifySet="true"
+                     IconifyLicense="MIT"
+                     Visible="false" />
+  </ItemGroup>
+</Project>

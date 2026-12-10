@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    Settings the generator reads. Set them in the project file:
+      IconifyIcons         icons to include, `set:name` patterns separated by `;`, `*` and `?` as wildcards
+      IconifyExcludeIcons  icons to leave out, same syntax
+      IconifyMode          Full (constants and icon data) or ConstantsOnly; Full when BeardVis.Iconify.Core is referenced
+      IconifyNamespace     namespace of the generated classes; default $(RootNamespace).Icons
+      IconifyAccessibility public or internal (default)
+    A set is an Iconify JSON file added as <AdditionalFiles Include="icons.json" IconifySet="true" IconifyLicense="MIT" />;
+    the BeardVis.Iconify.Sets.* packages add theirs.
+  -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="IconifyMode" />
+    <CompilerVisibleProperty Include="IconifyNamespace" />
+    <CompilerVisibleProperty Include="IconifyAccessibility" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="IconifySet" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="IconifyLicense" />
+  </ItemGroup>
+</Project>

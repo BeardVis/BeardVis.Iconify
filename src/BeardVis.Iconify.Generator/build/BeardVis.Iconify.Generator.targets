@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    The compiler hands properties to generators through an .editorconfig file, where ';' starts a comment, so the
+    patterns are passed with ',' separators. Without this, only the first pattern would reach the generator.
+  -->
+  <PropertyGroup>
+    <IconifyIconsList>$(IconifyIcons.Replace(';', ','))</IconifyIconsList>
+    <IconifyExcludeIconsList>$(IconifyExcludeIcons.Replace(';', ','))</IconifyExcludeIconsList>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <CompilerVisibleProperty Include="IconifyIconsList" />
+    <CompilerVisibleProperty Include="IconifyExcludeIconsList" />
+  </ItemGroup>
+</Project>

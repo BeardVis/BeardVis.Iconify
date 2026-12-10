@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>BeardVis.Iconify</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>Runtime lookup for Iconify icons compiled into an assembly by BeardVis.Iconify.Generator. Framework-neutral; see BeardVis.Iconify.Avalonia to draw them.</Description>
+  </PropertyGroup>
+</Project>
