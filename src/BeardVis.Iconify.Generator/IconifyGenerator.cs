@@ -13,6 +13,7 @@ namespace BeardVis.Iconify.Generator;
 public sealed class IconifyGenerator : IIncrementalGenerator
 {
     private const string CoreSourceType = "BeardVis.Iconify.IconifyPackedIconSource";
+    private const string XmlnsDefinitionType = "Avalonia.Metadata.XmlnsDefinitionAttribute";
 
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -33,7 +34,10 @@ public sealed class IconifyGenerator : IIncrementalGenerator
         var settings = context.AnalyzerConfigOptionsProvider.Select(static (provider, _) => Settings.Read(provider.GlobalOptions));
 
         var target = context.CompilationProvider.Select(static (compilation, _) =>
-            new Target(compilation.AssemblyName ?? "Generated", compilation.GetTypeByMetadataName(CoreSourceType) is not null));
+            new Target(
+                compilation.AssemblyName ?? "Generated",
+                compilation.GetTypeByMetadataName(CoreSourceType) is not null,
+                compilation.GetTypeByMetadataName(XmlnsDefinitionType) is not null));
 
         var input = setFiles.Collect().Combine(settings).Combine(target);
         context.RegisterSourceOutput(input, static (production, data) =>
@@ -114,7 +118,8 @@ public sealed class IconifyGenerator : IIncrementalGenerator
         var selection = IconSelection.Select(sets, includes, IconPattern.ParseList(settings.Exclude), production.CancellationToken);
         Report(production, selection, sets);
 
-        var emitter = new Emitter(settings.Namespace ?? (settings.RootNamespace ?? target.AssemblyName) + ".Icons", settings.Accessibility);
+        var ns = settings.Namespace ?? (settings.RootNamespace ?? target.AssemblyName) + ".Icons";
+        var emitter = new Emitter(ns, settings.Accessibility);
         foreach (var set in selection.Sets)
         {
             production.AddSource(emitter.SetClassName(set.Set) + ".g.cs", SourceText.From(emitter.SetClass(set), System.Text.Encoding.UTF8));
@@ -124,6 +129,11 @@ public sealed class IconifyGenerator : IIncrementalGenerator
         if (full)
         {
             production.AddSource("IconifyIconSource.g.cs", SourceText.From(emitter.IconSource(selection), System.Text.Encoding.UTF8));
+        }
+
+        if (settings.XmlnsDefinition && target.HasAvaloniaXmlns)
+        {
+            production.AddSource("IconifyXmlns.g.cs", SourceText.From(Emitter.XmlnsDefinition(settings.Xmlns, ns), System.Text.Encoding.UTF8));
         }
     }
 
@@ -182,21 +192,26 @@ public sealed class IconifyGenerator : IIncrementalGenerator
 
     private sealed class Target : IEquatable<Target>
     {
-        public Target(string assemblyName, bool hasCore)
+        public Target(string assemblyName, bool hasCore, bool hasAvaloniaXmlns)
         {
             AssemblyName = assemblyName;
             HasCore = hasCore;
+            HasAvaloniaXmlns = hasAvaloniaXmlns;
         }
 
         public string AssemblyName { get; }
 
         public bool HasCore { get; }
 
-        public bool Equals(Target? other) => other is not null && AssemblyName == other.AssemblyName && HasCore == other.HasCore;
+        /// <summary>Whether the project references Avalonia, whose XAML compiler reads <c>XmlnsDefinition</c>.</summary>
+        public bool HasAvaloniaXmlns { get; }
+
+        public bool Equals(Target? other) =>
+            other is not null && AssemblyName == other.AssemblyName && HasCore == other.HasCore && HasAvaloniaXmlns == other.HasAvaloniaXmlns;
 
         public override bool Equals(object? obj) => Equals(obj as Target);
 
-        public override int GetHashCode() => AssemblyName.GetHashCode() ^ (HasCore ? 1 : 0);
+        public override int GetHashCode() => AssemblyName.GetHashCode() ^ (HasCore ? 1 : 0) ^ (HasAvaloniaXmlns ? 2 : 0);
     }
 }
 
@@ -204,8 +219,18 @@ internal sealed class Settings : IEquatable<Settings>
 {
     public const string FullMode = "Full";
     public const string ConstantsOnlyMode = "ConstantsOnly";
+    public const string DefaultXmlns = "https://github.com/BeardVis/BeardVis.Iconify";
 
-    private Settings(string? include, string? exclude, string? mode, string? ns, string? rootNamespace, bool isPublic, IReadOnlyList<SettingProblem> problems)
+    private Settings(
+        string? include,
+        string? exclude,
+        string? mode,
+        string? ns,
+        string? rootNamespace,
+        bool isPublic,
+        bool xmlnsDefinition,
+        string xmlns,
+        IReadOnlyList<SettingProblem> problems)
     {
         Include = include;
         Exclude = exclude;
@@ -213,6 +238,8 @@ internal sealed class Settings : IEquatable<Settings>
         Namespace = ns;
         RootNamespace = rootNamespace;
         Accessibility = isPublic ? "public" : "internal";
+        XmlnsDefinition = xmlnsDefinition;
+        Xmlns = xmlns;
         Problems = problems;
     }
 
@@ -228,6 +255,11 @@ internal sealed class Settings : IEquatable<Settings>
     public string? RootNamespace { get; }
 
     public string Accessibility { get; }
+
+    /// <summary>Whether to map the generated namespace into <see cref="Xmlns"/> for Avalonia XAML.</summary>
+    public bool XmlnsDefinition { get; }
+
+    public string Xmlns { get; }
 
     public IReadOnlyList<SettingProblem> Problems { get; }
 
@@ -262,7 +294,24 @@ internal sealed class Settings : IEquatable<Settings>
             problems.Add(new SettingProblem("IconifyAccessibility", accessibility, "public, internal"));
         }
 
-        return new Settings(Get("IconifyIconsList"), Get("IconifyExcludeIconsList"), mode, Get("IconifyNamespace"), Get("RootNamespace"), isPublic, problems);
+        var xmlnsDefinition = Get("IconifyXmlnsDefinition");
+        var mapsXmlns = xmlnsDefinition is null || string.Equals(xmlnsDefinition, "true", StringComparison.OrdinalIgnoreCase);
+        if (xmlnsDefinition is not null && !mapsXmlns && !string.Equals(xmlnsDefinition, "false", StringComparison.OrdinalIgnoreCase))
+        {
+            problems.Add(new SettingProblem("IconifyXmlnsDefinition", xmlnsDefinition, "true, false"));
+            mapsXmlns = true;
+        }
+
+        return new Settings(
+            Get("IconifyIconsList"),
+            Get("IconifyExcludeIconsList"),
+            mode,
+            Get("IconifyNamespace"),
+            Get("RootNamespace"),
+            isPublic,
+            mapsXmlns,
+            Get("IconifyXmlns") ?? DefaultXmlns,
+            problems);
     }
 
     public bool Equals(Settings? other) =>
@@ -273,6 +322,8 @@ internal sealed class Settings : IEquatable<Settings>
         && Namespace == other.Namespace
         && RootNamespace == other.RootNamespace
         && Accessibility == other.Accessibility
+        && XmlnsDefinition == other.XmlnsDefinition
+        && Xmlns == other.Xmlns
         && Problems.SequenceEqual(other.Problems);
 
     public override bool Equals(object? obj) => Equals(obj as Settings);

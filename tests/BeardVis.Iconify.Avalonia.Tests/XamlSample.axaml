@@ -2,10 +2,10 @@
     x:Class="BeardVis.Iconify.Avalonia.Tests.XamlSample"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:iconify="https://github.com/BeardVis/BeardVis.Iconify"
-    xmlns:icons="using:BeardVis.Iconify.Avalonia.Tests.Icons">
+    xmlns:iconify="https://github.com/BeardVis/BeardVis.Iconify">
     <StackPanel>
         <PathIcon x:Name="ByKey" Data="{iconify:IconifyGeometry fluent:add-20-regular}" />
-        <iconify:IconifyIcon x:Name="ByConstant" Icon="{x:Static icons:Fluent.Delete20Regular}" />
+        <iconify:IconifyIcon x:Name="ByConstant" Icon="{x:Static iconify:Fluent.Delete20Regular}" />
+        <iconify:IconifyPathIcon x:Name="PathIconByConstant" Icon="{x:Static iconify:Fluent.Edit20Regular}" />
     </StackPanel>
 </UserControl>

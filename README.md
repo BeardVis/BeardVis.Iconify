@@ -12,7 +12,7 @@ XAML and the icons work offline, trimmed and on WebAssembly.
 
 | Package | What it is |
 | --- | --- |
-| `BeardVis.Iconify.Avalonia` | `IconifyIcon` control and `IconifyGeometry` markup extension. Brings in Core; a set package brings the generator. |
+| `BeardVis.Iconify.Avalonia` | `IconifyIcon` and `IconifyPathIcon` controls and the `IconifyGeometry` markup extension. Brings in Core; a set package brings the generator. |
 | `BeardVis.Iconify.Core` | Registry and lookup of icons by key. No UI dependency. |
 | `BeardVis.Iconify.Generator` | The source generator. Reference it alone for constants without icon data (`ConstantsOnly`). |
 | `BeardVis.Iconify.Sets.Fluent` | [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT, Microsoft), from [`@iconify-json/fluent`](https://www.npmjs.com/package/@iconify-json/fluent). |
@@ -34,16 +34,22 @@ This project is not affiliated with Iconify. Icon sets keep their own licences.
 ```
 
 ```xml
-<Window xmlns:iconify="https://github.com/BeardVis/BeardVis.Iconify"
-        xmlns:icons="using:MyApp.Icons">
+<Window xmlns:iconify="https://github.com/BeardVis/BeardVis.Iconify">
   <!-- Keeps the icon's box; 20x20 for fluent:*-20-*, scaled to Width/Height when set. -->
-  <iconify:IconifyIcon Icon="{x:Static icons:Fluent.Add20Regular}" />
+  <iconify:IconifyIcon Icon="{x:Static iconify:Fluent.Add20Regular}" />
   <iconify:IconifyIcon Icon="fluent:delete-20-regular" Fallback="fluent:question-20-regular" />
 
-  <!-- For controls that take a geometry. -->
-  <PathIcon Data="{iconify:IconifyGeometry fluent:add-20-regular}" />
+  <!-- A PathIcon: stretches the icon's paths to its size, and PathIcon styles apply to it. -->
+  <iconify:IconifyPathIcon Icon="{x:Static iconify:Fluent.Add20Regular}" Fallback="fluent:question-20-regular" />
+
+  <!-- For other controls that take a geometry. -->
+  <Path Data="{iconify:IconifyGeometry fluent:add-20-regular}" />
 </Window>
 ```
+
+The generated constants are in the `iconify` XML namespace too, so `{x:Static iconify:Fluent.Add20Regular}` needs no
+`using:` prefix. Pick `IconifyIcon` when icons of a set should line up in their designed box, with its padding;
+`IconifyPathIcon` when they should fill their size, as a `PathIcon` with hand-copied path data does.
 
 ```csharp
 using MyApp.Icons;
@@ -64,9 +70,11 @@ Find an icon's key on [icon-sets.iconify.design](https://icon-sets.iconify.desig
 | `IconifyMode` | `Full` when Core is referenced, else `ConstantsOnly` | `Full` compiles constants and icon data; `ConstantsOnly` only constants and the key list. |
 | `IconifyNamespace` | `$(RootNamespace).Icons` | Namespace of the generated classes. |
 | `IconifyAccessibility` | `internal` | `public` to expose the constants to other assemblies, such as an SDK package. |
+| `IconifyXmlnsDefinition` | `true` | In a project that references Avalonia, maps the generated namespace into `IconifyXmlns` for XAML. `false` to leave it out. |
+| `IconifyXmlns` | `https://github.com/BeardVis/BeardVis.Iconify` | The XML namespace it is mapped into. `https://github.com/avaloniaui` makes `{x:Static Fluent.Add20Regular}` work without a prefix, at the risk of a name clash with other types there. |
 
-The generator writes one class per set (`Fluent`), `IconifyKeys` (every included key) and, in `Full` mode, the icon
-data, which registers itself with `IconifyRegistry` when the assembly loads.
+The generator writes one class per set (`Fluent`), `IconifyKeys` (every included key), the `XmlnsDefinition` for
+Avalonia XAML and, in `Full` mode, the icon data, which registers itself with `IconifyRegistry` when the assembly loads.
 
 ### Your own icon file
 

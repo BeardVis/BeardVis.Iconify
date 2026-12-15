@@ -8,6 +8,18 @@ public sealed class IconifyGeneratorTests
 {
     private static readonly SetInput Fluent = new("fluent.json", SampleSet);
 
+    // Stands in for Avalonia, so these tests need no Avalonia reference: the generator looks the type up by name.
+    private const string AvaloniaXmlnsAttribute = """
+        namespace Avalonia.Metadata
+        {
+            [System.AttributeUsage(System.AttributeTargets.Assembly, AllowMultiple = true)]
+            public sealed class XmlnsDefinitionAttribute : System.Attribute
+            {
+                public XmlnsDefinitionAttribute(string xmlNamespace, string clrNamespace) { }
+            }
+        }
+        """;
+
     private static Dictionary<string, string> Props(string icons, string? exclude = null)
     {
         var props = new Dictionary<string, string> { ["RootNamespace"] = "TestApp", ["IconifyIconsList"] = icons };
@@ -64,6 +76,47 @@ public sealed class IconifyGeneratorTests
         // Hidden icons were removed from the set; they stay usable but out of completion lists.
         Assert.Matches(@"EditorBrowsableState\.Never\)\]\s+public const string BatteryFull20Regular", constants);
         Assert.Contains("\"fluent:add-20-regular\"", run.Source("IconifyKeys.g.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithAvalonia_TheGeneratedNamespaceIsMappedIntoThePackageXmlns()
+    {
+        var run = Run(Props("fluent:add-20-regular"), [Fluent], extraSource: AvaloniaXmlnsAttribute);
+
+        Assert.Empty(run.CompileErrors);
+        Assert.Contains(
+            "[assembly: global::Avalonia.Metadata.XmlnsDefinition(\"https://github.com/BeardVis/BeardVis.Iconify\", \"TestApp.Icons\")]",
+            run.Source("IconifyXmlns.g.cs"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void XmlnsSetting_ChoosesTheXmlNamespace()
+    {
+        var props = Props("fluent:add-20-regular");
+        props["IconifyXmlns"] = "https://github.com/avaloniaui";
+
+        var run = Run(props, [Fluent], extraSource: AvaloniaXmlnsAttribute);
+
+        Assert.Contains("XmlnsDefinition(\"https://github.com/avaloniaui\", \"TestApp.Icons\")", run.Source("IconifyXmlns.g.cs"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, "false")]
+    [InlineData(false, null)]
+    public void XmlnsMapping_IsLeftOutWhenTurnedOffOrWithoutAvalonia(bool avalonia, string? setting)
+    {
+        var props = Props("fluent:add-20-regular");
+        if (setting is not null)
+        {
+            props["IconifyXmlnsDefinition"] = setting;
+        }
+
+        var run = Run(props, [Fluent], extraSource: avalonia ? AvaloniaXmlnsAttribute : null);
+
+        Assert.Empty(run.CompileErrors);
+        Assert.NotNull(run.Source("Fluent.g.cs"));
+        Assert.Null(run.Source("IconifyXmlns.g.cs"));
     }
 
     [Fact]
