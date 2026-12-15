@@ -1,5 +1,11 @@
 # BeardVis.Iconify
 
+[![Build](https://img.shields.io/github/actions/workflow/status/BeardVis/BeardVis.Iconify/publish.yml?logo=github&label=Build)](https://github.com/BeardVis/BeardVis.Iconify/actions/workflows/publish.yml)
+[![Release](https://img.shields.io/github/v/tag/BeardVis/BeardVis.Iconify?logo=github&label=release&sort=semver)](https://github.com/BeardVis/BeardVis.Iconify/tags)
+[![License](https://img.shields.io/github/license/BeardVis/BeardVis.Iconify?label=license)](https://github.com/BeardVis/BeardVis.Iconify/blob/main/LICENSE)
+
+[![NuGet](https://img.shields.io/nuget/vpre/BeardVis.Iconify.Avalonia?logo=nuget&label=nuget)](https://www.nuget.org/packages/BeardVis.Iconify.Avalonia)
+
 Use any [Iconify](https://icon-sets.iconify.design/) icon set in an Avalonia app. Choose the icons in your project
 file; a source generator compiles them into your assembly with a constant per icon, so you get autocomplete in C# and
 XAML and the icons work offline, trimmed and on WebAssembly.
@@ -90,10 +96,6 @@ a diagnostic names them (a warning when you asked for the icon by name, a messag
 | ICONIFY008 | Warning | Two sets use the same prefix. |
 | ICONIFY009 | Warning | A setting has an unknown value. |
 
-## Licences
-
-Set packages copy the set's licence to `ThirdPartyNotices/Iconify/<prefix>.LICENSE.txt` in your build output.
-
 ## Build this repository
 
 ```powershell
@@ -106,3 +108,14 @@ dotnet run --project samples/BeardVis.Iconify.Sample
 
 Set packages take their version from the npm package they repackage (`1.2.63` → `1.2.63.0`); the fourth part counts
 our own repackaging. Update a set by changing its version in `sets/package.json` and running `npm install` there.
+
+## License
+
+BeardVis.Iconify is licensed under the [MIT License](https://github.com/BeardVis/BeardVis.Iconify/blob/main/LICENSE).
+
+Icon sets are distributed under their own licenses, which are not changed by this project. Each set package includes
+its set's license and copies it to `ThirdPartyNotices/Iconify/<prefix>.LICENSE.txt` in your build output.
+
+| Package | Icon set license |
+| --- | --- |
+| `BeardVis.Iconify.Sets.Fluent` | [MIT](https://github.com/BeardVis/BeardVis.Iconify/blob/main/sets/BeardVis.Iconify.Sets.Fluent/LICENSE.txt), Copyright (c) 2020 Microsoft Corporation |

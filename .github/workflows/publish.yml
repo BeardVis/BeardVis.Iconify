@@ -94,3 +94,45 @@ jobs:
           --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
           --source https://api.nuget.org/v3/index.json
           --skip-duplicate
+
+  release:
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+
+      - name: Write release notes
+        run: |
+          {
+            echo "## Packages"
+            echo
+            echo "| Package | Version |"
+            echo "| --- | --- |"
+            for file in packages/*.nupkg; do
+              name=$(basename "$file" .nupkg)
+              id=$(sed -E 's/\.[0-9].*$//' <<< "$name")
+              version=${name#"$id".}
+              echo "| [$id](https://www.nuget.org/packages/$id) | [$version](https://www.nuget.org/packages/$id/$version) |"
+            done
+          } > notes.md
+          cat notes.md
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" packages/*.nupkg \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            --generate-notes \
+            --verify-tag \
+            "${prerelease[@]}"
