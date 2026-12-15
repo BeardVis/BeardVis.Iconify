@@ -25,14 +25,22 @@ internal static class GeneratorHarness
     public static GeneratorRun Run(
         IReadOnlyDictionary<string, string> properties,
         IEnumerable<SetInput> sets,
-        bool referenceCore = true)
+        bool referenceCore = true,
+        string? extraSource = null)
     {
         var references = referenceCore
             ? PlatformReferences.Add(MetadataReference.CreateFromFile(typeof(IconifyRegistry).Assembly.Location))
             : PlatformReferences;
+        var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
+        var sources = new List<SyntaxTree> { CSharpSyntaxTree.ParseText("namespace TestApp; internal static class Marker { }", parseOptions) };
+        if (extraSource is not null)
+        {
+            sources.Add(CSharpSyntaxTree.ParseText(extraSource, parseOptions));
+        }
+
         var compilation = CSharpCompilation.Create(
             "TestApp" + Guid.NewGuid().ToString("N"),
-            [CSharpSyntaxTree.ParseText("namespace TestApp; internal static class Marker { }", new CSharpParseOptions(LanguageVersion.Latest))],
+            sources,
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 

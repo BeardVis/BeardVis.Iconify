@@ -6,6 +6,9 @@
       IconifyMode          Full (constants and icon data) or ConstantsOnly; Full when BeardVis.Iconify.Core is referenced
       IconifyNamespace     namespace of the generated classes; default $(RootNamespace).Icons
       IconifyAccessibility public or internal (default)
+      IconifyXmlnsDefinition  true (default) or false: in a project that references Avalonia, map the generated
+                           namespace into IconifyXmlns, so XAML reaches the constants through that prefix
+      IconifyXmlns         the XML namespace it is mapped into; default https://github.com/BeardVis/BeardVis.Iconify
     A set is an Iconify JSON file added as <AdditionalFiles Include="icons.json" IconifySet="true" IconifyLicense="MIT" />;
     the BeardVis.Iconify.Sets.* packages add theirs.
   -->
@@ -14,6 +17,8 @@
     <CompilerVisibleProperty Include="IconifyMode" />
     <CompilerVisibleProperty Include="IconifyNamespace" />
     <CompilerVisibleProperty Include="IconifyAccessibility" />
+    <CompilerVisibleProperty Include="IconifyXmlnsDefinition" />
+    <CompilerVisibleProperty Include="IconifyXmlns" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="IconifySet" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="IconifyLicense" />
   </ItemGroup>

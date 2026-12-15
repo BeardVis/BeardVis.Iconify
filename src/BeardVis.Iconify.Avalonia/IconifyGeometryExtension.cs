@@ -8,7 +8,10 @@ namespace BeardVis.Iconify.Avalonia;
 /// An icon's geometry in XAML, for places that take one, such as <c>PathIcon.Data</c>:
 /// <c>Data="{iconify:IconifyGeometry mdi:home}"</c>. When the key is not registered the property keeps its default.
 /// </summary>
-/// <remarks><c>PathIcon</c> stretches the geometry to its paths' bounds, not the icon's box; <see cref="IconifyIcon"/> keeps the box.</remarks>
+/// <remarks>
+/// <c>PathIcon</c> stretches the geometry to its paths' bounds, not the icon's box; <see cref="IconifyIcon"/> keeps the
+/// box. <see cref="IconifyPathIcon"/> is a <c>PathIcon</c> that takes the key itself.
+/// </remarks>
 public sealed class IconifyGeometryExtension : MarkupExtension
 {
     /// <summary>Creates the extension without a key.</summary>

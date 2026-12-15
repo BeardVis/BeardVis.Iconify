@@ -2,8 +2,10 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Styling;
 using BeardVis.Iconify.Avalonia.Tests.Icons;
 
 namespace BeardVis.Iconify.Avalonia.Tests;
@@ -123,6 +125,44 @@ public sealed class IconifyIconTests
     }
 
     [Fact]
+    public async Task PathIcon_ShowsTheIconOrItsFallback()
+    {
+        await HeadlessUi.Run(() =>
+        {
+            var icon = new IconifyPathIcon { Icon = Fluent.Add20Regular, Fallback = Fluent.Question20Regular };
+            Assert.Same(IconifyGeometries.GetGeometry(Fluent.Add20Regular), icon.Data);
+
+            icon.Icon = "fluent:not-an-icon-20-regular";
+            Assert.Same(IconifyGeometries.GetGeometry(Fluent.Question20Regular), icon.Data);
+
+            icon.Fallback = null;
+            Assert.Null(icon.Data);
+        });
+    }
+
+    [Fact]
+    public async Task PathIcon_IsStyledAsAPathIcon()
+    {
+        await HeadlessUi.Run(() =>
+        {
+            var icon = new IconifyPathIcon { Icon = Fluent.Add20Regular };
+            var window = new Window { Content = icon };
+            window.Styles.Add(new Style(x => x.OfType<PathIcon>()) { Setters = { new Setter(Layoutable.WidthProperty, 24d) } });
+
+            window.Show();
+            try
+            {
+                Assert.Equal(24d, icon.Width);
+                Assert.NotNull(icon.Template);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public async Task Xaml_AcceptsKeysAndGeneratedConstants()
     {
         await HeadlessUi.Run(() =>
@@ -134,6 +174,8 @@ public sealed class IconifyIconTests
             Assert.Same(IconifyGeometries.GetGeometry("fluent:add-20-regular"), byKey.Data);
             Assert.Equal(Fluent.Delete20Regular, byConstant.Icon);
             Assert.NotNull(byConstant.Drawing);
+            var pathIcon = view.FindControl<IconifyPathIcon>("PathIconByConstant")!;
+            Assert.Same(IconifyGeometries.GetGeometry(Fluent.Edit20Regular), pathIcon.Data);
         });
     }
 }
