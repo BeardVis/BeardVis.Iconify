@@ -1,11 +1,12 @@
 <Project>
   <!--
-    The compiler hands properties to generators through an .editorconfig file, where ';' starts a comment, so the
-    patterns are passed with ',' separators. Without this, only the first pattern would reach the generator.
+    The compiler hands properties to generators through an .editorconfig file, one line each, where ';' starts a
+    comment. So the patterns are passed with ',' separators and without whitespace: otherwise only the first pattern,
+    or with a list written over several lines nothing at all, would reach the generator.
   -->
   <PropertyGroup>
-    <IconifyIconsList>$(IconifyIcons.Replace(';', ','))</IconifyIconsList>
-    <IconifyExcludeIconsList>$(IconifyExcludeIcons.Replace(';', ','))</IconifyExcludeIconsList>
+    <IconifyIconsList>$([System.Text.RegularExpressions.Regex]::Replace($(IconifyIcons), '\s', '').Replace(';', ','))</IconifyIconsList>
+    <IconifyExcludeIconsList>$([System.Text.RegularExpressions.Regex]::Replace($(IconifyExcludeIcons), '\s', '').Replace(';', ','))</IconifyExcludeIconsList>
   </PropertyGroup>
 
   <ItemGroup>

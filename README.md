@@ -12,7 +12,7 @@ XAML and the icons work offline, trimmed and on WebAssembly.
 
 | Package | What it is |
 | --- | --- |
-| `BeardVis.Iconify.Avalonia` | `IconifyIcon` control and `IconifyGeometry` markup extension. Brings in Core and the generator. |
+| `BeardVis.Iconify.Avalonia` | `IconifyIcon` control and `IconifyGeometry` markup extension. Brings in Core; a set package brings the generator. |
 | `BeardVis.Iconify.Core` | Registry and lookup of icons by key. No UI dependency. |
 | `BeardVis.Iconify.Generator` | The source generator. Reference it alone for constants without icon data (`ConstantsOnly`). |
 | `BeardVis.Iconify.Sets.Fluent` | [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT, Microsoft), from [`@iconify-json/fluent`](https://www.npmjs.com/package/@iconify-json/fluent). |
@@ -59,7 +59,7 @@ Find an icon's key on [icon-sets.iconify.design](https://icon-sets.iconify.desig
 
 | Property | Default | Meaning |
 | --- | --- | --- |
-| `IconifyIcons` | none | Icons to include, such as `fluent:*-20-regular;fluent:add-24-filled`. |
+| `IconifyIcons` | none | Icons to include, such as `fluent:*-20-regular;fluent:add-24-filled`. Spaces and line breaks are ignored, so a long list can take one line per pattern. |
 | `IconifyExcludeIcons` | none | Icons to leave out, same syntax. |
 | `IconifyMode` | `Full` when Core is referenced, else `ConstantsOnly` | `Full` compiles constants and icon data; `ConstantsOnly` only constants and the key list. |
 | `IconifyNamespace` | `$(RootNamespace).Icons` | Namespace of the generated classes. |
@@ -70,9 +70,11 @@ data, which registers itself with `IconifyRegistry` when the assembly loads.
 
 ### Your own icon file
 
-Any file in [Iconify JSON format](https://iconify.design/docs/types/iconify-json.html) works as a set:
+Any file in [Iconify JSON format](https://iconify.design/docs/types/iconify-json.html) works as a set. Without a set
+package the project has no generator yet, so reference it too:
 
 ```xml
+<PackageReference Include="BeardVis.Iconify.Generator" Version="..." />
 <AdditionalFiles Include="icons/my-icons.json" IconifySet="true" IconifyLicense="MIT" />
 ```
 
