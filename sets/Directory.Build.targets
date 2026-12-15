@@ -12,6 +12,13 @@
     <VersionPrefix Condition="'$(IconifyNpmVersion)' != ''">$(IconifyNpmVersion).$(IconifySetRevision)</VersionPrefix>
   </PropertyGroup>
 
+  <!-- The SDK derives Version before this file is imported, so it is recomputed from the set's VersionPrefix. -->
+  <PropertyGroup Condition="'$(IconifyNpmVersion)' != ''">
+    <Version>$(VersionPrefix)</Version>
+    <Version Condition="'$(VersionSuffix)' != ''">$(VersionPrefix)-$(VersionSuffix)</Version>
+    <PackageVersion>$(Version)</PackageVersion>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- A project that references a set gets the generator with it. PrivateAssets="none" keeps its build files and analyzer flowing. -->
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\BeardVis.Iconify.Generator\BeardVis.Iconify.Generator.csproj" PrivateAssets="none" />
