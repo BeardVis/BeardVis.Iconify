@@ -10,7 +10,9 @@ namespace BeardVis.Iconify.Avalonia;
 /// </summary>
 /// <remarks>
 /// <c>PathIcon</c> stretches the geometry to its paths' bounds, not the icon's box; <see cref="IconifyIcon"/> keeps the
-/// box. <see cref="IconifyPathIcon"/> is a <c>PathIcon</c> that takes the key itself.
+/// box. <see cref="IconifyPathIcon"/> is a <c>PathIcon</c> that takes the key itself. Prefer it over this extension in
+/// a style for icons with several paths: every control the style applies to shares the setter's geometry, which then
+/// keeps the stretched copy of each of them for as long as the style lives.
 /// </remarks>
 public sealed class IconifyGeometryExtension : MarkupExtension
 {

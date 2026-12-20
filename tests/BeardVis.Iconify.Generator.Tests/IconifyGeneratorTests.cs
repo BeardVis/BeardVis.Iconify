@@ -210,7 +210,14 @@ public sealed class IconifyGeneratorTests
 
     [Theory]
     [InlineData("CC-BY-NC-4.0", true)]
+    [InlineData("CC BY-NC 4.0", true)]
+    [InlineData("Non-Commercial", true)]
+    [InlineData("Free for noncommercial use", true)]
     [InlineData("GPL-3.0", true)]
+    [InlineData("GPLv3", true)]
+    [InlineData("LGPL-2.1-or-later", true)]
+    [InlineData("AGPL-3.0-only", true)]
+    [InlineData("NCSA", false)]
     [InlineData("MIT", false)]
     [InlineData("Apache-2.0", false)]
     public void RestrictiveLicences_AreAWarning(string license, bool warned)
@@ -227,6 +234,150 @@ public sealed class IconifyGeneratorTests
 
         var error = Assert.Single(run.Diagnostics, d => d.Id == "ICONIFY001");
         Assert.Contains("broken.json", error.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("[")]
+    [InlineData("{\"a\":")]
+    public void DeeplyNestedSet_IsAnErrorRatherThanACrash(string opening)
+    {
+        var json = string.Concat(Enumerable.Repeat(opening, 100_000));
+
+        var run = Run(Props("fluent:*"), [new SetInput("deep.json", json)]);
+
+        var error = Assert.Single(run.Diagnostics, d => d.Id == "ICONIFY001");
+        Assert.Contains("nested", error.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DeeplyNestedGroups_LeaveTheIconOut()
+    {
+        var body = string.Concat(Enumerable.Repeat("<g>", 1_000)) + "<path d='M0 0h9v9z'/>" + string.Concat(Enumerable.Repeat("</g>", 1_000));
+
+        AssertLeftOut(RunIcon(body), "nested");
+    }
+
+    [Fact]
+    public void HiddenAlias_IsDrawnButKeptOutOfCompletion()
+    {
+        const string set = """
+            {
+              "prefix": "custom",
+              "icons": { "new": { "body": "<path d='M0 0h9v9z'/>" } },
+              "aliases": {
+                "old": { "parent": "new", "hidden": true },
+                "turned": { "parent": "new", "hidden": true, "rotate": 1 }
+              }
+            }
+            """;
+
+        var run = Run(Props("custom:old;custom:turned"), [new SetInput("custom.json", set)]);
+
+        Assert.True(run.LoadIconSource("TestApp.Icons").TryGetIcon("custom:old", out var old));
+        Assert.Equal("M0 0h9v9z", Assert.Single(old.Paths));
+        Assert.Matches(@"EditorBrowsableState\.Never\)\]\s+public const string Old", run.Source("Custom.g.cs")!);
+        Assert.Contains("custom:turned", Assert.Single(run.Diagnostics).GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("\"width\": 0")]
+    [InlineData("\"height\": -1")]
+    [InlineData("\"width\": 1e-60")]
+    [InlineData("\"width\": 1e60")]
+    [InlineData("\"left\": 1e60")]
+    public void IconWithoutAUsableBox_IsLeftOut(string size)
+    {
+        var run = Run(
+            Props("custom:icon"),
+            [new SetInput("custom.json", "{ \"prefix\": \"custom\", \"icons\": { \"icon\": { \"body\": \"<path d='M0 0h9v9z'/>\", " + size + " } } }")]);
+
+        AssertLeftOut(run, "box");
+    }
+
+    [Theory]
+    [InlineData("<path visibility='hidden' d='M0 0h9v9z'/>", "visibility")]
+    [InlineData("<path color='red' d='M0 0h9v9z'/>", "own colours")]
+    [InlineData("<g color='#000'><path d='M0 0h9v9z'/></g>", "own colours")]
+    [InlineData("<rect width='100%' height='5'/>", "width=\"100%\"")]
+    [InlineData("<rect x='1em' width='5' height='5'/>", "x=\"1em\"")]
+    [InlineData("<circle r='50%'/>", "r=\"50%\"")]
+    [InlineData("<ellipse rx='NaN' ry='2'/>", "rx=\"NaN\"")]
+    [InlineData("<rect width='1e60' height='2'/>", "width=\"1e60\"")]
+    [InlineData("<rect x='3e38' rx='3e38' width='3e38' height='3e38'/>", "path data")]
+    [InlineData("<polygon points='0 0 10 x 10 10'/>", "points")]
+    [InlineData("<polygon points='0 0 10,,5 10 10'/>", "points")]
+    [InlineData("<path d='M0 0z1'/>", "path data")]
+    [InlineData("<path d='M0 0z-'/>", "path data")]
+    [InlineData("<path d='L1 1'/>", "path data")]
+    [InlineData("<path d='M0 0h'/>", "path data")]
+    [InlineData("<path d='M0 0 1'/>", "path data")]
+    [InlineData("<path d='M0 0h1e'/>", "path data")]
+    [InlineData("<path d='M0 0h1e60'/>", "path data")]
+    [InlineData("<path d='M0 0h1,'/>", "path data")]
+    [InlineData("<path d='M0 0 1,,1'/>", "path data")]
+    [InlineData("<path d='M0 0a1 1 0 2 1 2 2'/>", "path data")]
+    [InlineData("<path d='M0 0h1|M2 2h1'/>", "path data")]
+    [InlineData("<path d='M0 0h\u0661'/>", "path data")]
+    public void SvgThatWouldBeDrawnWrong_IsLeftOut(string body, string reason) => AssertLeftOut(RunIcon(body), reason);
+
+    [Theory]
+    [InlineData("<path d='M0 0h9v9z'/><path display='none' d='M1 1h2v2z'/>", "M0 0h9v9z")]
+    [InlineData("<path d='M0 0h9v9z'/><g display='none' opacity='.5'><path fill='red' d='M1 1h2v2z'/></g>", "M0 0h9v9z")]
+    [InlineData("<path display='inline' visibility='visible' color='currentColor' d='M0 0h9v9z'/>", "M0 0h9v9z")]
+    [InlineData("<g fill='none'><path fill='inherit' d='M1 1h2v2z'/><path fill='currentColor' d='M0 0h9v9z'/></g>", "M0 0h9v9z")]
+    [InlineData("<path d='M0 0h9v9z'/><rect fill='none' width='100%' height='100%'/>", "M0 0h9v9z")]
+    [InlineData("<rect x='1px' y=' 2 ' width='5px' height='6PX'/>", "M1 2h5v6h-5z")]
+    [InlineData("<rect rx='auto' width='5' height='6'/>", "M0 0h5v6h-5z")]
+    [InlineData("<ellipse cx='5' cy='5' rx='auto' ry='2'/>", "M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z")]
+    [InlineData("<polygon points='0 0 10-5 10 10'/>", "M0 0 10 -5 10 10z")]
+    [InlineData("<polygon points='0,0 +5,1. .5.5 9'/>", "M0 0 5 1 .5 .5z")]
+    [InlineData("<path d='M0 0h9v9z'/><path d='none'/>", "M0 0h9v9z")]
+    [InlineData("<path d=' m0,0 10-5-.5.5 a1 1 0 01.5.5zl1e-3,2 z '/>", "m0,0 10-5-.5.5 a1 1 0 01.5.5zl1e-3,2 z")]
+    [InlineData("<path d='M0 0h1.v1..5 1'/>", "M0 0h 1 v 1 .5 1")]
+    [InlineData("<path d='M0 0l5+5 1e1 1.e1z'/>", "M0 0l5 5   1e+1   1e+1 z")]
+    [InlineData("<ellipse cx='5' cy='5' rx='2'/>", "M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z")]
+    public void SvgThatCanBeDrawn_KeepsOnlyWhatIsShown(string body, string path)
+    {
+        var run = RunIcon(body);
+
+        Assert.Empty(run.Diagnostics);
+        Assert.True(run.LoadIconSource("TestApp.Icons").TryGetIcon("custom:icon", out var icon));
+        Assert.Equal(path, Assert.Single(icon.Paths));
+    }
+
+    [Theory]
+    [InlineData("inherit", IconifyFillRule.EvenOdd)]
+    [InlineData("evenodd", IconifyFillRule.EvenOdd)]
+    [InlineData("nonzero", IconifyFillRule.NonZero)]
+    public void FillRule_IsTakenFromTheGroupWhenInherited(string fillRule, IconifyFillRule expected)
+    {
+        var run = RunIcon($"<g fill-rule='evenodd'><path fill-rule='{fillRule}' d='M0 0h9v9z'/></g>");
+
+        Assert.True(run.LoadIconSource("TestApp.Icons").TryGetIcon("custom:icon", out var icon));
+        Assert.Equal(expected, icon.FillRule);
+    }
+
+    [Theory]
+    [InlineData("M0 0c0 9 9 9 9 0M12 0s8 9 9 0z", "M0 0c0 9 9 9 9 0M12 0c0 0 0 0 0 0s8 9 9 0z")]
+    [InlineData("M0 0C0 9 9 9 9 0L12 0 S20 9 22 0", "M0 0C0 9 9 9 9 0L12 0 c0 0 0 0 0 0S20 9 22 0")]
+    [InlineData("M0 0q5 9 9 0zt5 5", "M0 0q5 9 9 0zq0 0 0 0t5 5")]
+    [InlineData("M0 0q5 9 9 0s5 5 9 0T9 9", "M0 0q5 9 9 0c0 0 0 0 0 0s5 5 9 0q0 0 0 0T9 9")]
+    [InlineData("M0 0c0 9 9 9 9 0s5 5 9 0S9 9 5 5", "M0 0c0 9 9 9 9 0s5 5 9 0S9 9 5 5")]
+    [InlineData("M0 0q5 9 9 0t5 5T9 9", "M0 0q5 9 9 0t5 5T9 9")]
+    public void SmoothCurve_StartsFreshUnlessItContinuesACurveOfItsKind(string data, string expected)
+    {
+        Assert.True(RunIcon($"<path d='{data}'/>").LoadIconSource("TestApp.Icons").TryGetIcon("custom:icon", out var icon));
+        Assert.Equal(expected, Assert.Single(icon.Paths));
+    }
+
+    private static GeneratorRun RunIcon(string body) =>
+        Run(Props("custom:icon"), [new SetInput("custom.json", "{ \"prefix\": \"custom\", \"icons\": { \"icon\": { \"body\": \"" + body + "\" } } }")]);
+
+    private static void AssertLeftOut(GeneratorRun run, string reason)
+    {
+        var warning = Assert.Single(run.Diagnostics, d => d.Id == "ICONIFY004");
+        Assert.Contains(reason, warning.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Empty(run.CompileErrors);
     }
 
     [Fact]

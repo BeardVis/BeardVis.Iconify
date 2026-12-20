@@ -14,8 +14,9 @@ public sealed class TestApp : Application
 
 public static class TestAppBuilder
 {
+    // Skia, because the headless drawing stand-in answers geometry questions from bounding boxes only.
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<TestApp>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true });
+        AppBuilder.Configure<TestApp>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }
 
 /// <summary>Runs code on the UI thread of a headless Avalonia application.</summary>

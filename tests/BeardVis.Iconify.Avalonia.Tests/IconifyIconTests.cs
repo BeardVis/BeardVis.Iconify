@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -120,7 +122,44 @@ public sealed class IconifyIconTests
             var drawing = IconifyGeometries.GetDrawing(Fluent.ArchiveClock20Regular)!;
 
             Assert.Equal(3, drawing.Paths.Count);
-            Assert.IsType<GeometryGroup>(drawing.Combined);
+            Assert.IsType<CombinedGeometry>(drawing.Combined);
+        });
+    }
+
+    [Theory]
+    [InlineData("even-odd", IconifyFillRule.EvenOdd, "M5 0H15V10H5Z")]
+    [InlineData("opposite-direction", IconifyFillRule.NonZero, "M5 0V10H15V0Z")]
+    [InlineData("same-direction", IconifyFillRule.NonZero, "M5 0H15V10H5Z")]
+    public async Task OverlappingPaths_StayFilledInTheCombinedGeometry(string name, IconifyFillRule fillRule, string secondPath)
+    {
+        await HeadlessUi.Run(() =>
+        {
+            var key = "overlap:" + name;
+            IconifyRegistry.Register(new SingleIconSource(new IconifyIconData(key, ["M0 0H10V10H0Z", secondPath], 0, 0, 15, 10, fillRule)));
+
+            var geometry = IconifyGeometries.GetGeometry(key)!;
+
+            Assert.True(geometry.FillContains(new Point(2, 5)));
+            Assert.True(geometry.FillContains(new Point(7, 5)));
+            Assert.True(geometry.FillContains(new Point(12, 5)));
+            Assert.Equal(new Rect(0, 0, 15, 10), geometry.Bounds);
+        });
+    }
+
+    [Fact]
+    public async Task HoleInsideOnePath_StaysAHoleInTheCombinedGeometry()
+    {
+        await HeadlessUi.Run(() =>
+        {
+            const string key = "overlap:hole";
+            IconifyRegistry.Register(new SingleIconSource(new IconifyIconData(
+                key, ["M0 0H10V10H0ZM3 3H7V7H3Z", "M12 0H15V10H12Z"], 0, 0, 15, 10, IconifyFillRule.EvenOdd)));
+
+            var geometry = IconifyGeometries.GetGeometry(key)!;
+
+            Assert.False(geometry.FillContains(new Point(5, 5)));
+            Assert.True(geometry.FillContains(new Point(1, 5)));
+            Assert.True(geometry.FillContains(new Point(13, 5)));
         });
     }
 
@@ -177,5 +216,71 @@ public sealed class IconifyIconTests
             var pathIcon = view.FindControl<IconifyPathIcon>("PathIconByConstant")!;
             Assert.Same(IconifyGeometries.GetGeometry(Fluent.Edit20Regular), pathIcon.Data);
         });
+    }
+
+    [Fact]
+    public async Task ManyPaths_AreCombinedInAShallowTree()
+    {
+        await HeadlessUi.Run(() =>
+        {
+            const string key = "overlap:many";
+            var paths = Enumerable.Range(0, 1000).Select(i => FormattableString.Invariant($"M{i} 0h.5v1h-.5z")).ToList();
+            IconifyRegistry.Register(new SingleIconSource(new IconifyIconData(key, paths, 0, 0, 1000, 1, IconifyFillRule.NonZero)));
+
+            var geometry = IconifyGeometries.GetGeometry(key)!;
+
+            // Each level unions everything below it again, so a chain of 1000 takes seconds on the UI thread.
+            Assert.Equal(10, Depth(geometry));
+            Assert.Equal(new Rect(0, 0, 999.5, 1), geometry.Bounds);
+        });
+
+        static int Depth(Geometry? geometry) =>
+            geometry is CombinedGeometry combined ? 1 + Math.Max(Depth(combined.Geometry1), Depth(combined.Geometry2)) : 0;
+    }
+
+    [Theory]
+    [InlineData(Fluent.Add20Regular)]
+    [InlineData(Fluent.ArchiveClock20Regular)]
+    public async Task StretchedGeometries_AreReleasedWithTheirControls(string key)
+    {
+        await HeadlessUi.Run(() =>
+        {
+            var rendered = Enumerable.Range(0, 20).Select(_ => RenderedGeometry(key)).ToList();
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.DoesNotContain(rendered, geometry => geometry.IsAlive);
+        });
+
+        // Not inlined, so no local of it keeps the control or its geometry alive.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference RenderedGeometry(string key)
+        {
+            var path = new global::Avalonia.Controls.Shapes.Path { Data = IconifyGeometries.GetGeometry(key), Stretch = Stretch.Uniform };
+            path.Measure(new Size(40, 40));
+            path.Arrange(new Rect(0, 0, 40, 40));
+            Assert.NotNull(path.RenderedGeometry);
+            return new WeakReference(path.RenderedGeometry);
+        }
+    }
+
+    private sealed class SingleIconSource : IIconifyIconSource
+    {
+        private readonly IconifyIconData _icon;
+
+        public SingleIconSource(IconifyIconData icon)
+        {
+            _icon = icon;
+        }
+
+        public IReadOnlyCollection<string> Keys => [_icon.Key];
+
+        public bool TryGetIcon(string key, [NotNullWhen(true)] out IconifyIconData? icon)
+        {
+            icon = key == _icon.Key ? _icon : null;
+            return icon is not null;
+        }
     }
 }

@@ -7,10 +7,9 @@ namespace BeardVis.Iconify.Avalonia;
 /// <summary>An icon ready to draw: one geometry per path, and the box they sit in.</summary>
 public sealed class IconifyDrawing
 {
-    internal IconifyDrawing(IReadOnlyList<Geometry> paths, Geometry combined, Rect box)
+    internal IconifyDrawing(IReadOnlyList<Geometry> paths, Rect box)
     {
         Paths = paths;
-        Combined = combined;
         Box = box;
     }
 
@@ -18,10 +17,29 @@ public sealed class IconifyDrawing
     public IReadOnlyList<Geometry> Paths { get; }
 
     /// <summary>All paths as one geometry, for places that take a single geometry such as <c>PathIcon.Data</c>.</summary>
-    public Geometry Combined { get; }
+    /// <remarks>With several paths, every read creates a new geometry; keep the value rather than reading it again.</remarks>
+    // Not shared, because a control that stretches a combined geometry makes a copy that its parts then refer to. Parts
+    // held by the cache would keep the copy of every control that ever showed the icon.
+    public Geometry Combined => Paths.Count == 1 ? Paths[0] : Combine([.. Paths.Select(path => path.Clone())]);
 
     /// <summary>The icon's box. Paths are drawn in it; it is usually larger than their bounds.</summary>
     public Rect Box { get; }
+
+    /// <summary>
+    /// Unions the paths. A <see cref="GeometryGroup"/> would apply its fill rule across them, which can leave a hole
+    /// where they overlap. Halves are combined rather than one path after another, because every union works through
+    /// all the paths below it.
+    /// </summary>
+    private static Geometry Combine(ReadOnlySpan<Geometry> paths)
+    {
+        if (paths.Length == 1)
+        {
+            return paths[0];
+        }
+
+        var half = paths.Length / 2;
+        return new CombinedGeometry(GeometryCombineMode.Union, Combine(paths[..half]), Combine(paths[half..]));
+    }
 }
 
 /// <summary>
@@ -55,7 +73,10 @@ public static class IconifyGeometries
         return drawing;
     }
 
-    /// <summary>All paths of an icon as one geometry, or null when no registered source has the key.</summary>
+    /// <summary>
+    /// All paths of an icon as one geometry, or null when no registered source has the key. An icon with several paths
+    /// gets a new geometry on every call, see <see cref="IconifyDrawing.Combined"/>.
+    /// </summary>
     /// <param name="key">The icon's key, such as <c>mdi:home</c>.</param>
     /// <returns>The geometry, or null.</returns>
     public static Geometry? GetGeometry(string? key) => GetDrawing(key)?.Combined;
@@ -69,26 +90,7 @@ public static class IconifyGeometries
             paths[i] = StreamGeometry.Parse(prefix + icon.Paths[i]);
         }
 
-        Geometry combined;
-        if (paths.Length == 1)
-        {
-            combined = paths[0];
-        }
-        else
-        {
-            var group = new GeometryGroup
-            {
-                FillRule = icon.FillRule == IconifyFillRule.EvenOdd ? FillRule.EvenOdd : FillRule.NonZero,
-            };
-            foreach (var path in paths)
-            {
-                group.Children.Add(path);
-            }
-
-            combined = group;
-        }
-
-        return new IconifyDrawing(paths, combined, new Rect(icon.Left, icon.Top, icon.Width, icon.Height));
+        return new IconifyDrawing(paths, new Rect(icon.Left, icon.Top, icon.Width, icon.Height));
     }
 
     private readonly record struct CacheEntry(IconifyDrawing? Drawing, int SourceCount);

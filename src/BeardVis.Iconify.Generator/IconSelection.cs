@@ -134,10 +134,7 @@ internal sealed class IconSelection
 
                 if (!entries.TryGetValue(drawnName, out var entry))
                 {
-                    var converted = icon.Transformed
-                        ? ConvertedIcon.Unsupported("it is rotated or flipped by the set")
-                        : SvgBody.Convert(icon.Body);
-                    entry = new SelectedEntry(icon, converted);
+                    entry = new SelectedEntry(icon, Convert(icon));
                     entries.Add(drawnName, entry);
                 }
 
@@ -154,7 +151,7 @@ internal sealed class IconSelection
                 }
 
                 var aliasOf = set.Icons.ContainsKey(name) ? null : drawnName;
-                selected.Keys.Add(new SelectedKey(key, name, entry, icon.Hidden && aliasOf is null, aliasOf));
+                selected.Keys.Add(new SelectedKey(key, name, entry, aliasOf is null ? icon.Hidden : set.HiddenAliases.Contains(name), aliasOf));
             }
 
             if (selected.Keys.Count > 0)
@@ -165,5 +162,17 @@ internal sealed class IconSelection
 
         selection.UnmatchedPatterns.AddRange(includes.Where(p => !matched.Contains(p)).Select(p => p.Text));
         return selection;
+    }
+
+    private static ConvertedIcon Convert(RawIcon icon)
+    {
+        if (icon.Transformed)
+        {
+            return ConvertedIcon.Unsupported("it is rotated or flipped by the set");
+        }
+
+        return icon.HasUsableBox
+            ? SvgBody.Convert(icon.Body)
+            : ConvertedIcon.Unsupported("its box has no usable position or size");
     }
 }

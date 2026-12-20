@@ -34,16 +34,20 @@ This project is not affiliated with Iconify. Icon sets keep their own licences.
 ```
 
 ```xml
-<Window xmlns:iconify="https://github.com/BeardVis/BeardVis.Iconify">
-  <!-- Keeps the icon's box; 20x20 for fluent:*-20-*, scaled to Width/Height when set. -->
-  <iconify:IconifyIcon Icon="{x:Static iconify:Fluent.Add20Regular}" />
-  <iconify:IconifyIcon Icon="fluent:delete-20-regular" Fallback="fluent:question-20-regular" />
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:iconify="https://github.com/BeardVis/BeardVis.Iconify">
+  <StackPanel>
+    <!-- Keeps the icon's box; 20x20 for fluent:*-20-*, scaled to Width/Height when set. -->
+    <iconify:IconifyIcon Icon="{x:Static iconify:Fluent.Add20Regular}" />
+    <iconify:IconifyIcon Icon="fluent:delete-20-regular" Fallback="fluent:question-20-regular" />
 
-  <!-- A PathIcon: stretches the icon's paths to its size, and PathIcon styles apply to it. -->
-  <iconify:IconifyPathIcon Icon="{x:Static iconify:Fluent.Add20Regular}" Fallback="fluent:question-20-regular" />
+    <!-- A PathIcon: stretches the icon's paths to its size, and PathIcon styles apply to it. -->
+    <iconify:IconifyPathIcon Icon="{x:Static iconify:Fluent.Add20Regular}" Fallback="fluent:question-20-regular" />
 
-  <!-- For other controls that take a geometry. -->
-  <Path Data="{iconify:IconifyGeometry fluent:add-20-regular}" />
+    <!-- For other controls that take a geometry. -->
+    <Path Data="{iconify:IconifyGeometry fluent:add-20-regular}" Fill="Black" />
+  </StackPanel>
 </Window>
 ```
 
@@ -89,8 +93,9 @@ package the project has no generator yet, so reference it too:
 ## What can be drawn
 
 Single-colour icons made of filled shapes: paths, circles, ellipses, rectangles and polygons, in groups, with one fill
-rule. Icons drawn with strokes or their own colours, or that use opacity, transforms or masks, are left out:
-a diagnostic names them (a warning when you asked for the icon by name, a message when a wildcard matched it).
+rule. Icons drawn with strokes or their own colours, or that use opacity, transforms, masks, `visibility` or relative
+sizes such as `50%`, are left out: a diagnostic names them (a warning when you asked for the icon by name, a message
+when a wildcard matched it).
 
 ## Diagnostics
 

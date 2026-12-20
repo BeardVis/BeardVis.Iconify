@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace BeardVis.Iconify.Generator;
 
@@ -33,6 +34,14 @@ internal sealed class RawIcon
 
     /// <summary>Rotated or flipped by the set; the generator does not apply those.</summary>
     public bool Transformed { get; }
+
+    /// <summary>Whether the box can be drawn in once written as the <see cref="float"/> values the generated data holds.</summary>
+    public bool HasUsableBox =>
+        IsFinite((float)Left) && IsFinite((float)Top)
+        && IsFinite((float)Width) && (float)Width > 0
+        && IsFinite((float)Height) && (float)Height > 0;
+
+    private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 }
 
 /// <summary>An Iconify icon set read from its JSON file (https://iconify.design/docs/types/iconify-json.html).</summary>
@@ -61,6 +70,9 @@ internal sealed class IconSet
 
     /// <summary>Alias name to the name it points at; null when the alias changes the drawing, which is not supported.</summary>
     public Dictionary<string, string?> Aliases { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Aliases kept so old names still work, but no longer shown in the set.</summary>
+    public HashSet<string> HiddenAliases { get; } = new(StringComparer.Ordinal);
 
     /// <exception cref="FormatException">The text is not an Iconify icon set.</exception>
     public static IconSet Parse(string path, string text, string? license)
@@ -109,7 +121,7 @@ internal sealed class IconSet
                     Number(icon, "top", top),
                     Number(icon, "width", width),
                     Number(icon, "height", height),
-                    icon.TryGetValue("hidden", out var hidden) && hidden is true,
+                    IsHidden(icon),
                     IsTransformed(icon));
             }
         }
@@ -123,7 +135,11 @@ internal sealed class IconSet
                     continue;
                 }
 
-                set.Aliases[pair.Key] = alias.Count == 1 ? parentName : null;
+                set.Aliases[pair.Key] = alias.Keys.All(k => k is "parent" or "hidden") ? parentName : null;
+                if (IsHidden(alias))
+                {
+                    set.HiddenAliases.Add(pair.Key);
+                }
             }
         }
 
@@ -152,6 +168,9 @@ internal sealed class IconSet
         drawnName = null;
         return null;
     }
+
+    private static bool IsHidden(Dictionary<string, object?> json) =>
+        json.TryGetValue("hidden", out var hidden) && hidden is true;
 
     private static bool IsTransformed(Dictionary<string, object?> icon) =>
         (icon.TryGetValue("rotate", out var rotate) && rotate is double r && r != 0)
