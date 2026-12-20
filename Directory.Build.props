@@ -10,7 +10,7 @@
 
     <!-- Set packages use this suffix too: NuGet refuses a stable package that depends on a prerelease generator. -->
     <VersionPrefix>0.1.0</VersionPrefix>
-    <VersionSuffix>dev.2</VersionSuffix>
+    <VersionSuffix></VersionSuffix>
     <Authors>BeardVis</Authors>
     <Company>BeardVis</Company>
     <Copyright>Copyright (c) 2026 BeardVis</Copyright>
