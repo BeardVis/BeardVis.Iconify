@@ -11,8 +11,12 @@ namespace BeardVis.Iconify.Generator;
 /// </summary>
 internal sealed class Json
 {
+    // An icon set nests a few levels. A stack overflow would take the whole compiler down, so depth is bounded.
+    private const int MaxDepth = 64;
+
     private readonly string _text;
     private int _position;
+    private int _depth;
 
     private Json(string text)
     {
@@ -44,9 +48,8 @@ internal sealed class Json
         switch (_text[_position])
         {
             case '{':
-                return ReadObject();
             case '[':
-                return ReadArray();
+                return ReadNested();
             case '"':
                 return ReadString();
             case 't':
@@ -61,6 +64,19 @@ internal sealed class Json
             default:
                 return ReadNumber();
         }
+    }
+
+    private object ReadNested()
+    {
+        if (_depth == MaxDepth)
+        {
+            throw Error("The JSON is nested too deeply");
+        }
+
+        _depth++;
+        object value = _text[_position] == '{' ? ReadObject() : ReadArray();
+        _depth--;
+        return value;
     }
 
     private Dictionary<string, object?> ReadObject()

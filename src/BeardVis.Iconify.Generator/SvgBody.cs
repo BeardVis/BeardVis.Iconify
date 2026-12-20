@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -32,10 +31,13 @@ internal sealed class ConvertedIcon
 /// <summary>
 /// Turns an icon's SVG body into path data filled with the foreground colour. Only what such an icon needs is
 /// supported: paths and basic shapes, groups, <c>currentColor</c> fills and one fill rule. Anything else (strokes,
-/// other colours, opacity, transforms, masks) makes the icon unsupported rather than drawn wrong.
+/// other colours, opacity, transforms, masks, relative sizes) makes the icon unsupported rather than drawn wrong.
 /// </summary>
 internal static class SvgBody
 {
+    // Walk is recursive, and a stack overflow would take the whole compiler down.
+    private const int MaxDepth = 64;
+
     public static ConvertedIcon Convert(string body)
     {
         XElement root;
@@ -50,7 +52,7 @@ internal static class SvgBody
 
         var paths = new List<string>();
         var fillRules = new HashSet<string>(StringComparer.Ordinal);
-        var problem = Walk(root, new Paint("currentColor", "nonzero"), paths, fillRules);
+        var problem = Walk(root, new Paint("currentColor", "nonzero"), paths, fillRules, 0);
         if (problem is not null)
         {
             return ConvertedIcon.Unsupported(problem);
@@ -69,12 +71,17 @@ internal static class SvgBody
         return ConvertedIcon.Drawn(paths, fillRules.Contains("evenodd"));
     }
 
-    private static string? Walk(XElement element, Paint inherited, List<string> paths, HashSet<string> fillRules)
+    private static string? Walk(XElement element, Paint inherited, List<string> paths, HashSet<string> fillRules, int depth)
     {
+        if (depth == MaxDepth)
+        {
+            return "its groups are nested too deeply";
+        }
+
         foreach (var child in element.Elements())
         {
             var name = child.Name.LocalName;
-            if (name is "title" or "desc")
+            if (name is "title" or "desc" || ((string?)child.Attribute("display"))?.Trim() == "none")
             {
                 continue;
             }
@@ -87,7 +94,7 @@ internal static class SvgBody
 
             if (name == "g")
             {
-                problem = Walk(child, paint, paths, fillRules);
+                problem = Walk(child, paint, paths, fillRules, depth + 1);
                 if (problem is not null)
                 {
                     return problem;
@@ -96,32 +103,49 @@ internal static class SvgBody
                 continue;
             }
 
-            var data = name switch
-            {
-                "path" => (string?)child.Attribute("d") ?? string.Empty,
-                "circle" => Ellipse(child, "r", "r"),
-                "ellipse" => Ellipse(child, "rx", "ry"),
-                "rect" => Rect(child),
-                "polygon" => Polygon(child),
-                _ => null,
-            };
-
-            if (data is null)
+            if (name is not ("path" or "circle" or "ellipse" or "rect" or "polygon"))
             {
                 return "it uses <" + name + ">";
             }
 
-            if (paint.Fill == "none" || data.Trim().Length == 0)
+            if (paint.Fill == "none")
             {
                 continue;
             }
 
-            if (data.IndexOf('|') >= 0)
+            problem = CheckLengths(child);
+            if (problem is not null)
             {
-                return "its path data contains '|'";
+                return problem;
             }
 
-            paths.Add(data.Trim());
+            var data = name switch
+            {
+                "circle" => Ellipse(child, "r", "r"),
+                "ellipse" => Ellipse(child, "rx", "ry"),
+                "rect" => Rect(child),
+                "polygon" => Polygon(child),
+                _ => (string?)child.Attribute("d") ?? string.Empty,
+            };
+
+            if (data is null)
+            {
+                return "its polygon points cannot be read";
+            }
+
+            data = data.Trim();
+            if (data.Length == 0 || data == "none")
+            {
+                continue;
+            }
+
+            var readable = PathData.Normalize(data);
+            if (readable is null)
+            {
+                return "its path data cannot be read";
+            }
+
+            paths.Add(readable);
             fillRules.Add(paint.FillRule);
         }
 
@@ -137,6 +161,11 @@ internal static class SvgBody
             switch (attribute.Name.LocalName)
             {
                 case "fill":
+                    if (value == "inherit")
+                    {
+                        break;
+                    }
+
                     if (value != "none" && !value.Equals("currentColor", StringComparison.OrdinalIgnoreCase))
                     {
                         return "it has its own colours";
@@ -145,7 +174,25 @@ internal static class SvgBody
                     paint = new Paint(value == "none" ? "none" : "currentColor", paint.FillRule);
                     break;
                 case "fill-rule":
-                    paint = new Paint(paint.Fill, value == "evenodd" ? "evenodd" : "nonzero");
+                    if (value is "evenodd" or "nonzero")
+                    {
+                        paint = new Paint(paint.Fill, value);
+                    }
+
+                    break;
+                case "color":
+                    if (value != "inherit" && !value.Equals("currentColor", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return "it has its own colours";
+                    }
+
+                    break;
+                case "visibility":
+                    if (value is not ("visible" or "inherit"))
+                    {
+                        return "it uses visibility";
+                    }
+
                     break;
                 case "stroke":
                     if (value != "none")
@@ -174,12 +221,12 @@ internal static class SvgBody
         return null;
     }
 
-    private static string? Ellipse(XElement element, string rxName, string ryName)
+    private static string Ellipse(XElement element, string rxName, string ryName)
     {
         var cx = Number(element, "cx");
         var cy = Number(element, "cy");
-        var rx = Number(element, rxName);
-        var ry = Number(element, ryName);
+        var rx = Number(element, HasRadius(element, rxName) ? rxName : ryName);
+        var ry = Number(element, HasRadius(element, ryName) ? ryName : rxName);
         if (rx <= 0 || ry <= 0)
         {
             return string.Empty;
@@ -188,7 +235,7 @@ internal static class SvgBody
         return Format("M{0} {1}a{2} {3} 0 1 0 {4} 0a{2} {3} 0 1 0 {5} 0z", cx - rx, cy, rx, ry, 2 * rx, -2 * rx);
     }
 
-    private static string? Rect(XElement element)
+    private static string Rect(XElement element)
     {
         var x = Number(element, "x");
         var y = Number(element, "y");
@@ -199,8 +246,8 @@ internal static class SvgBody
             return string.Empty;
         }
 
-        var hasRx = element.Attribute("rx") is not null;
-        var hasRy = element.Attribute("ry") is not null;
+        var hasRx = HasRadius(element, "rx");
+        var hasRy = HasRadius(element, "ry");
         var rx = hasRx ? Number(element, "rx") : hasRy ? Number(element, "ry") : 0;
         var ry = hasRy ? Number(element, "ry") : rx;
         rx = Math.Min(Math.Max(rx, 0), width / 2);
@@ -215,25 +262,64 @@ internal static class SvgBody
             x + rx, y, width - 2 * rx, rx, ry, height - 2 * ry, -rx, -(width - 2 * rx), -ry, -(height - 2 * ry));
     }
 
+    /// <summary>Null when the points are not a list of numbers.</summary>
     private static string? Polygon(XElement element)
     {
-        var points = ((string?)element.Attribute("points") ?? string.Empty)
-            .Split(new[] { ' ', ',', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-        if (points.Length < 4)
+        var points = PathData.ReadNumbers(((string?)element.Attribute("points") ?? string.Empty).Trim());
+        if (points is null)
         {
-            return string.Empty;
+            return null;
         }
 
-        var builder = new StringBuilder("M");
-        builder.Append(string.Join(" ", points.Take(points.Length - points.Length % 2)));
-        builder.Append('z');
-        return builder.ToString();
+        return points.Count < 4
+            ? string.Empty
+            : "M" + string.Join(" ", points.Take(points.Count - points.Count % 2)) + "z";
     }
 
-    private static double Number(XElement element, string name)
+    /// <summary>Names a length that cannot be read, such as a percentage, so the shape is not drawn without it.</summary>
+    private static string? CheckLengths(XElement element)
     {
-        var text = (string?)element.Attribute(name);
-        return text is not null && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : 0;
+        foreach (var attribute in element.Attributes())
+        {
+            var name = attribute.Name.LocalName;
+            if (name is not ("x" or "y" or "width" or "height" or "cx" or "cy" or "r" or "rx" or "ry")
+                || (name is "rx" or "ry" && !HasRadius(element, name)))
+            {
+                continue;
+            }
+
+            if (!TryLength(attribute.Value, out _))
+            {
+                return "it uses " + name + "=\"" + attribute.Value + "\"";
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HasRadius(XElement element, string name) =>
+        element.Attribute(name) is { } attribute && attribute.Value.Trim() != "auto";
+
+    private static double Number(XElement element, string name) =>
+        TryLength((string?)element.Attribute(name), out var value) ? value : 0;
+
+    /// <summary>Reads a length in user units, which is what <c>px</c> are too.</summary>
+    private static bool TryLength(string? text, out double value)
+    {
+        value = 0;
+        if (text is null)
+        {
+            return false;
+        }
+
+        text = text.Trim();
+        if (text.EndsWith("px", StringComparison.OrdinalIgnoreCase))
+        {
+            text = text.Substring(0, text.Length - 2);
+        }
+
+        return double.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out value)
+            && Math.Abs(value) <= float.MaxValue;
     }
 
     private static string Format(string format, params double[] values) =>

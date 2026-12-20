@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -14,6 +15,11 @@ public sealed class IconifyGenerator : IIncrementalGenerator
 {
     private const string CoreSourceType = "BeardVis.Iconify.IconifyPackedIconSource";
     private const string XmlnsDefinitionType = "Avalonia.Metadata.XmlnsDefinitionAttribute";
+
+    // NC as a word of its own, so NCSA is not taken for it, or written out; GPL also as LGPL, AGPL and GPLv3.
+    private static readonly Regex RestrictiveLicense = new(
+        @"(?<![a-z])NC(?![a-z])|non[\s-]?commercial|GPL",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -159,8 +165,7 @@ public sealed class IconifyGenerator : IIncrementalGenerator
         foreach (var set in selection.Sets)
         {
             var license = set.Set.License;
-            if (license is not null
-                && (license.IndexOf("NC", StringComparison.Ordinal) >= 0 || license.IndexOf("GPL", StringComparison.OrdinalIgnoreCase) >= 0))
+            if (license is not null && RestrictiveLicense.IsMatch(license))
             {
                 production.ReportDiagnostic(Diagnostic.Create(Diagnostics.RestrictiveLicense, Location.None, set.Set.Prefix, license));
             }
